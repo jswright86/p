@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 Wiffle Pitcher Control</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b0f17;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px 16px 40px;
+    }
+    .container {
+      max-width: 840px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .dot.connected { background: #22c55e; }
+    .dot.armed { background: #ef4444; box-shadow: 0 0 12px #ef4444; }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+    .telemetry {
+      margin: 6px 0 0;
+      font-size: 12.5px;
+      color: #94a3b8;
+      font-family: ui-monospace, monospace;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+      border: 1px solid #243044;
+      background: #131924;
+      color: #f8fafc;
+      font-weight: 600;
+      transition: transform 60ms ease, background 120ms ease, border-color 120ms ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .btn-primary {
+      padding: 10px 16px;
+      background: #0284c7;
+      border-color: #0369a1;
+    }
+    .btn-arm {
+      padding: 10px 18px;
+      background: #16a34a;
+      border: none;
+      font-weight: 700;
+    }
+    .btn-arm.is-armed { background: #b45309; }
+    .btn-stop {
+      padding: 10px 18px;
+      background: #dc2626;
+      border-color: #991b1b;
+      font-weight: 700;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .wheel-box {
+      background: #131924;
+      border: 1px solid #243044;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .wheel-box.active { border-color: #38bdf8; }
+    .wheel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .wheel-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+    .wheel-rpm {
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-bg {
+      height: 8px;
+      border-radius: 999px;
+      background: #0b0f17;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #334155;
+      transition: width 140ms ease-out;
+    }
+    .wheel-box.active .bar-fill {
+      background: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 70%, #f97316 100%);
+    }
+    .choice-btn {
+      padding: 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .choice-btn.selected {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .pitch-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #0b0f17;
+      color: #94a3b8;
+    }
+    .selected .tag { color: #7dd3fc; }
+    .desc { font-size: 12px; color: #94a3b8; font-weight: 400; }
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #131924;
+      border: 1px solid #243044;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .stepper-row:last-child { margin-bottom: 0; }
+    .stepper-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .step-btn {
+      padding: 8px 12px;
+      font-size: 13px;
+      background: #1e293b;
+    }
+    .step-btn:hover { border-color: #38bdf8; }
+    .val-badge {
+      color: #38bdf8;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      min-width: 84px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card header">
+      <div>
+        <div class="title-row">
+          <span id="statusDot" class="dot"></span>
+          <h1>Wiffle Pitcher Browser Control</h1>
+        </div>
+        <p id="telemetryText" class="telemetry">Ready — Click Connect ESP32 (Chrome / Edge)</p>
+      </div>
+      <div class="btn-row">
+        <button id="connectBtn" class="btn-primary" onclick="connectBle()">Connect ESP32</button>
+        <button id="armBtn" class="btn-arm" onclick="toggleArm()">ARM MOTORS</button>
+        <button class="btn-stop" onclick="emergencyStop()">STOP</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 id="summaryTitle" style="margin:0;">3-Wheel Output (Right-Handed · 40 ft)</h2>
+        <span id="armBadge" class="tag">SAFE / DISARMED</span>
+      </div>
+      <div class="grid-3">
+        <div id="boxTop" class="wheel-box">
+          <div class="wheel-top">
+            <span class="wheel-label">Top Wheel</span>
+            <span id="rpmTopText" class="wheel-rpm">0 RPM</span>
+          </div>
+          <div class="bar-bg"><div id="barTop" class="bar-fill"></div></div>
+        </div>
+        <div id="boxLeft" class="wheel-box">
+          <div class="wheel-top">
+            <span class="wheel-label">Left Wheel</span>
+            <span id="rpmLeftText" class="wheel-rpm">0 RPM</span>
+          </div>
+          <div class="bar-bg"><div id="barLeft" class="bar-fill"></div></div>
+        </div>
+        <div id="boxRight" class="wheel-box">
+          <div class="wheel-top">
+            <span class="wheel-label">Right Wheel</span>
+            <span id="rpmRightText" class="wheel-rpm">0 RPM</span>
+          </div>
+          <div class="bar-bg"><div id="barRight" class="bar-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Pitcher Handedness</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <button id="handRBtn" class="choice-btn selected" onclick="selectHand('R')">
+            <span style="font-size:15px;">RHP</span>
+            <span class="desc">Right-Handed</span>
+          </button>
+          <button id="handLBtn" class="choice-btn" onclick="selectHand('L')">
+            <span style="font-size:15px;">LHP</span>
+            <span class="desc">Left-Handed</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Distance & Speed Controls</h2>
+        <div class="stepper-row">
+          <span style="font-size:13.5px; font-weight:600;">Distance</span>
+          <div class="stepper-btns">
+            <button class="step-btn" onclick="changeDistance(-5)">-5 ft</button>
+            <button class="step-btn" onclick="changeDistance(-1)">-1</button>
+            <span id="distVal" class="val-badge">40 ft</span>
+            <button class="step-btn" onclick="changeDistance(1)">+1</button>
+            <button class="step-btn" onclick="setDistance(40)">40 ft</button>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <span style="font-size:13.5px; font-weight:600;">Intensity</span>
+          <div class="stepper-btns">
+            <button class="step-btn" onclick="changeIntensity(-0.10)">-10%</button>
+            <button class="step-btn" onclick="changeIntensity(-0.05)">-5%</button>
+            <span id="intVal" class="val-badge">85%</span>
+            <button class="step-btn" onclick="changeIntensity(0.05)">+5%</button>
+            <button class="step-btn" onclick="changeIntensity(0.10)">+10%</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Pitch Arsenal</h2>
+      <div id="pitchGrid" class="grid-3"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="margin:0;">Custom Wheel RPM (0 – 6,000)</h2>
+        <button id="presetReturnBtn" class="step-btn" style="display:none;" onclick="selectPitch(state.pitch)">
+          Back to Preset
+        </button>
+      </div>
+
+      <div class="stepper-row">
+        <span style="font-size:13.5px; font-weight:600;">Top Motor</span>
+        <div class="stepper-btns">
+          <button class="step-btn" onclick="adjustCustom('top', -500)">-500</button>
+          <button class="step-btn" onclick="adjustCustom('top', -100)">-100</button>
+          <span id="customTopVal" class="val-badge">4500 RPM</span>
+          <button class="step-btn" onclick="adjustCustom('top', 100)">+100</button>
+          <button class="step-btn" onclick="adjustCustom('top', 500)">+500</button>
+        </div>
+      </div>
+
+      <div class="stepper-row">
+        <span style="font-size:13.5px; font-weight:600;">Left Motor</span>
+        <div class="stepper-btns">
+          <button class="step-btn" onclick="adjustCustom('left', -500)">-500</button>
+          <button class="step-btn" onclick="adjustCustom('left', -100)">-100</button>
+          <span id="customLeftVal" class="val-badge">4500 RPM</span>
+          <button class="step-btn" onclick="adjustCustom('left', 100)">+100</button>
+          <button class="step-btn" onclick="adjustCustom('left', 500)">+500</button>
+        </div>
+      </div>
+
+      <div class="stepper-row">
+        <span style="font-size:13.5px; font-weight:600;">Right Motor</span>
+        <div class="stepper-btns">
+          <button class="step-btn" onclick="adjustCustom('right', -500)">-500</button>
+          <button class="step-btn" onclick="adjustCustom('right', -100)">-100</button>
+          <span id="customRightVal" class="val-badge">4500 RPM</span>
+          <button class="step-btn" onclick="adjustCustom('right', 100)">+100</button>
+          <button class="step-btn" onclick="adjustCustom('right', 500)">+500</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const RX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+    const MAX_RPM = 6000;
+
+    const PITCHES = [
+      { code: "FB", label: "Fastball", tag: "4-Seam", desc: "High velocity, slight backspin" },
+      { code: "CH", label: "Changeup", tag: "Off-Speed", desc: "Lower RPM, timing disruptor" },
+      { code: "CU", label: "Curveball", tag: "12-6 / Top", desc: "Topspin drop through the zone" },
+      { code: "SL", label: "Slider", tag: "Glove Sweep", desc: "Sharp horizontal + downward break" },
+      { code: "SC", label: "Screwball", tag: "Arm Run", desc: "Opposite horizontal break to slider" },
+      { code: "KN", label: "Knuckleball", tag: "Flutter", desc: "Low spin for erratic wiffle break" }
+    ];
+
+    const state = {
+      connected: false,
+      armed: false,
+      pitch: "FB",
+      handedness: "R",
+      distance: 40,
+      intensity: 0.85,
+      customMode: false,
+      custom: { top: 4500, left: 4500, right: 4500 },
+      espTargets: null
+    };
+
+    let rxCharacteristic = null;
+
+    function computeRpms() {
+      if (state.customMode) {
+        return { ...state.custom };
+      }
+      const distRatio = Math.min(1, Math.max(0.55, state.distance / 40));
+      const base = MAX_RPM * state.intensity * (0.70 + 0.30 * distRatio);
+      let t = base, l = base, r = base;
+
+      if (state.pitch === "FB") { t = base * 0.96; }
+      else if (state.pitch === "CH") { t = base * 0.65; l = base * 0.68; r = base * 0.68; }
+      else if (state.pitch === "CU") { t = base * 0.55; }
+      else if (state.pitch === "SL") { t = base * 0.78; l = base * 0.60; r = base * 1.00; }
+      else if (state.pitch === "SC") { t = base * 0.78; l = base * 1.00; r = base * 0.60; }
+      else if (state.pitch === "KN") {
+        const knBase = 1600 * (0.6 + 0.4 * distRatio);
+        t = knBase; l = knBase * 1.02; r = knBase * 0.98;
+      }
+
+      if (state.handedness === "L") {
+        const tmp = l; l = r; r = tmp;
+      }
+
+      return {
+        top: Math.round(Math.min(MAX_RPM, Math.max(0, t))),
+        left: Math.round(Math.min(MAX_RPM, Math.max(0, l))),
+        right: Math.round(Math.min(MAX_RPM, Math.max(0, r)))
+      };
+    }
+
+    function render() {
+      const rpms = state.espTargets || computeRpms();
+      const dot = document.getElementById("statusDot");
+      dot.className = "dot" + (state.armed ? " armed" : state.connected ? " connected" : "");
+
+      const connectBtn = document.getElementById("connectBtn");
+      connectBtn.disabled = state.connected;
+      connectBtn.textContent = state.connected ? "BLE Connected" : "Connect ESP32";
+
+      const armBtn = document.getElementById("armBtn");
+      armBtn.textContent = state.armed ? "DISARM MOTORS" : "ARM MOTORS";
+      armBtn.className = "btn-arm" + (state.armed ? " is-armed" : "");
+
+      const armBadge = document.getElementById("armBadge");
+      armBadge.textContent = state.armed ? "LIVE / ARMED" : "SAFE / DISARMED";
+      armBadge.style.color = state.armed ? "#fca5a5" : "#94a3b8";
+
+      document.getElementById("summaryTitle").textContent =
+        `3-Wheel Output (${state.handedness === "R" ? "Right-Handed" : "Left-Handed"} · ${state.distance} ft)`;
+
+      updateWheel("Top", rpms.top);
+      updateWheel("Left", rpms.left);
+      updateWheel("Right", rpms.right);
+
+      document.getElementById("handRBtn").classList.toggle("selected", state.handedness === "R");
+      document.getElementById("handLBtn").classList.toggle("selected", state.handedness === "L");
+
+      document.getElementById("distVal").textContent = `${state.distance} ft`;
+      document.getElementById("intVal").textContent = `${Math.round(state.intensity * 100)}%`;
+
+      document.getElementById("customTopVal").textContent = `${state.custom.top} RPM`;
+      document.getElementById("customLeftVal").textContent = `${state.custom.left} RPM`;
+      document.getElementById("customRightVal").textContent = `${state.custom.right} RPM`;
+
+      document.getElementById("presetReturnBtn").style.display = state.customMode ? "inline-block" : "none";
+
+      const grid = document.getElementById("pitchGrid");
+      grid.innerHTML = "";
+      for (const p of PITCHES) {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn" + (!state.customMode && state.pitch === p.code ? " selected" : "");
+        btn.onclick = () => selectPitch(p.code);
+        btn.innerHTML = `
+          <div class="pitch-head">
+            <span style="font-size:15px;">${p.label}</span>
+            <span class="tag">${p.tag}</span>
+          </div>
+          <span class="desc">${p.desc}</span>
+        `;
+        grid.appendChild(btn);
+      }
+    }
+
+    function updateWheel(name, rpm) {
+      const box = document.getElementById("box" + name);
+      const text = document.getElementById("rpm" + name + "Text");
+      const bar = document.getElementById("bar" + name);
+      const active = state.armed && rpm > 0;
+      box.classList.toggle("active", active);
+      text.textContent = `${rpm} RPM`;
+      bar.style.width = `${Math.min(100, (rpm / MAX_RPM) * 100)}%`;
+    }
+
+    async function sendCmd(cmd) {
+      if (!rxCharacteristic) return;
+      try {
+        await rxCharacteristic.writeValue(new TextEncoder().encode(cmd + "\n"));
+      } catch (err) {
+        document.getElementById("telemetryText").textContent = "BLE write error: " + err.message;
+      }
+    }
+
+    function parseTelemetry(msg) {
+      document.getElementById("telemetryText").textContent = msg;
+      if (!msg.startsWith("STATUS:")) return;
+      const kv = {};
+      for (const part of msg.slice(7).split(",")) {
+        const [k, v] = part.split("=");
+        if (k && v !== undefined) kv[k.trim()] = v.trim();
+      }
+      if (kv.ARM !== undefined) state.armed = kv.ARM === "1";
+      if (kv.PITCH) {
+        state.customMode = kv.PITCH === "CUSTOM";
+        if (!state.customMode) state.pitch = kv.PITCH;
+      }
+      if (kv.HAND === "R" || kv.HAND === "L") state.handedness = kv.HAND;
+      if (kv.DIST) state.distance = Number(kv.DIST);
+      if (kv.T && kv.L && kv.R) {
+        state.espTargets = { top: Number(kv.T), left: Number(kv.L), right: Number(kv.R) };
+        if (state.customMode) state.custom = { ...state.espTargets };
+      }
+      render();
+    }
+
+    async function connectBle() {
+      if (!navigator.bluetooth) {
+        document.getElementById("telemetryText").textContent =
+          "Web Bluetooth not supported here — open this file in Chrome or Edge.";
+        return;
+      }
+      try {
+        document.getElementById("telemetryText").textContent = "Scanning for ESP32_Wiffle_Pitcher...";
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: "ESP32_Wiffle_Pitcher" }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        device.addEventListener("gattserverdisconnected", () => {
+          state.connected = false;
+          state.armed = false;
+          state.espTargets = null;
+          rxCharacteristic = null;
+          document.getElementById("telemetryText").textContent = "Disconnected from ESP32";
+          render();
+        });
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        rxCharacteristic = await service.getCharacteristic(RX_UUID);
+        const txCharacteristic = await service.getCharacteristic(TX_UUID);
+
+        await txCharacteristic.startNotifications();
+        txCharacteristic.addEventListener("characteristicvaluechanged", (e) => {
+          parseTelemetry(new TextDecoder().decode(e.target.value).trim());
+        });
+
+        state.connected = true;
+        state.espTargets = null;
+        document.getElementById("telemetryText").textContent = "Connected to ESP32_Wiffle_Pitcher";
+        render();
+      } catch (err) {
+        document.getElementById("telemetryText").textContent = "BLE Error: " + err.message;
+      }
+    }
+
+    async function toggleArm() {
+      state.armed = !state.armed;
+      render();
+      await sendCmd(`ARM:${state.armed ? 1 : 0}`);
+    }
+
+    async function emergencyStop() {
+      state.armed = false;
+      render();
+      await sendCmd("STOP");
+    }
+
+    async function selectPitch(code) {
+      state.customMode = false;
+      state.espTargets = null;
+      state.pitch = code;
+      render();
+      await sendCmd(`PITCH:${code}`);
+    }
+
+    async function selectHand(hand) {
+      state.espTargets = null;
+      state.handedness = hand;
+      render();
+      await sendCmd(`HAND:${hand}`);
+    }
+
+    async function setDistance(d) {
+      state.espTargets = null;
+      state.distance = Math.min(40, Math.max(10, d));
+      render();
+      await sendCmd(`DIST:${state.distance}`);
+    }
+
+    async function changeDistance(delta) {
+      await setDistance(state.distance + delta);
+    }
+
+    async function changeIntensity(delta) {
+      state.espTargets = null;
+      state.intensity = Math.round(Math.min(1, Math.max(0.15, state.intensity + delta)) * 100) / 100;
+      render();
+      await sendCmd(`INT:${state.intensity.toFixed(2)}`);
+    }
+
+    async function adjustCustom(wheel, delta) {
+      state.customMode = true;
+      state.espTargets = null;
+      state.custom[wheel] = Math.min(MAX_RPM, Math.max(0, state.custom[wheel] + delta));
+      render();
+      await sendCmd(`RPM:${state.custom.top},${state.custom.left},${state.custom.right}`);
+    }
+
+    render();
+  </script>
+</body>
+</html>
