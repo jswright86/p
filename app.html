@@ -15,7 +15,7 @@
       padding: 20px 16px 40px;
     }
     .container {
-      max-width: 900px;
+      max-width: 960px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -215,10 +215,12 @@
       text-align: center;
     }
 
-    /* 17" x 24" Pitch Zone Styles */
+    /* Full Pitch + Ball Zone Styles:
+       9 columns: [Ball L2] [Ball L1] [5 Strike Cols] [Ball R1] [Ball R2]
+       7 rows:    [Ball Top] [5 Strike Rows] [Ball Bottom] */
     .zone-layout {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 18px;
       align-items: center;
     }
@@ -227,82 +229,84 @@
       flex-direction: column;
       align-items: center;
       gap: 8px;
+      overflow-x: auto;
     }
-    .zone-dim-top {
-      font-size: 12px;
-      font-weight: 700;
-      color: #38bdf8;
-      letter-spacing: 0.03em;
-    }
-    .zone-row-wrap {
+    .zone-legend {
       display: flex;
+      gap: 14px;
+      font-size: 11.5px;
+      color: #94a3b8;
       align-items: center;
-      gap: 10px;
     }
-    .zone-dim-side {
-      writing-mode: vertical-rl;
-      transform: rotate(180deg);
-      font-size: 12px;
-      font-weight: 700;
-      color: #38bdf8;
-      letter-spacing: 0.03em;
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
     }
-    /* True 17 : 24 aspect ratio rectangle with 5x5 grid */
-    .pitch-zone-rect {
-      width: 238px;
-      height: 336px;
-      aspect-ratio: 17 / 24;
+    .full-zone-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      grid-template-rows: repeat(5, 1fr);
+      grid-template-columns: repeat(9, minmax(38px, 1fr));
+      grid-template-rows: repeat(7, 38px);
       gap: 4px;
-      padding: 6px;
+      padding: 8px;
       background: #0b0f17;
-      border: 2px solid #38bdf8;
-      border-radius: 12px;
-      box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.08);
+      border: 1px solid #243044;
+      border-radius: 14px;
     }
     .zone-cell {
       padding: 0;
       border-radius: 6px;
-      border: 1px solid #243044;
-      background: #131924;
-      color: #94a3b8;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
+      line-height: 1.05;
     }
-    .zone-cell.inner-strike {
-      background: #172033;
-      border-color: #334155;
+    .zone-cell.ball-zone {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px dashed rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
     }
-    .zone-cell:hover {
-      border-color: #7dd3fc;
+    .zone-cell.ball-zone:hover {
+      border-color: #fbbf24;
+      background: rgba(245, 158, 11, 0.24);
+    }
+    .zone-cell.strike-zone {
+      background: #131f33;
+      border: 1px solid #2563eb;
+      color: #93c5fd;
+    }
+    .zone-cell.strike-zone:hover {
+      border-color: #38bdf8;
+      background: #1d3254;
       color: #f8fafc;
     }
     .zone-cell.active-target {
-      background: #0284c7;
-      border-color: #bae6fd;
-      color: #ffffff;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      background: #0284c7 !important;
+      border: 2px solid #e0f2fe !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
     }
-    .quad-grid {
+    .zone-cell.ball-zone.active-target {
+      background: #d97706 !important;
+      border: 2px solid #fef3c7 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+    }
+    .quick-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin-top: 10px;
     }
-    .quad-btn {
+    .quick-btn {
       padding: 10px 12px;
       font-size: 12.5px;
       text-align: left;
       background: #131924;
-    }
-    .quad-btn.active {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.14);
     }
   </style>
 </head>
@@ -364,24 +368,30 @@
       </div>
     </div>
 
-    <!-- 17" x 24" Pitch Zone Target Control -->
+    <!-- 17" x 24" Strike Zone + Ball Zones -->
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h2 style="margin:0;">Pitch Target Zone (17" Wide × 24" Tall · 5×5 Grid)</h2>
-        <span id="zoneReadoutBadge" class="tag" style="color:#7dd3fc;">Center (0.0", 0.0")</span>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+        <h2 style="margin:0;">Strike Zone (17" × 24") + Outer Ball Zones</h2>
+        <span id="zoneReadoutBadge" class="tag" style="color:#7dd3fc;">STRIKE · Center (0.0", 0.0")</span>
       </div>
 
       <div class="zone-layout">
         <div class="zone-stage">
-          <div class="zone-dim-top">← 17.0" Left to Right (3.4" / col) →</div>
-          <div class="zone-row-wrap">
-            <div class="zone-dim-side">← 24.0" Bottom to Top (4.8" / row) →</div>
-            <div id="pitchZoneGrid" class="pitch-zone-rect"></div>
+          <div class="zone-legend">
+            <span><i class="swatch" style="background:#2563eb;"></i>Strike Zone (17" × 24")</span>
+            <span><i class="swatch" style="background:#f59e0b;"></i>Ball Zones (2L / 2R / 1T / 1B)</span>
           </div>
-          <div style="font-size:11px; color:#64748b;">Pitcher's View · Tap any of the 25 cells</div>
+          <div id="fullZoneGrid" class="full-zone-grid"></div>
+          <div style="font-size:11px; color:#64748b;">
+            Pitcher's View · 2 Left & 2 Right Ball Cols · 1 Top & 1 Bottom Ball Row
+          </div>
         </div>
 
         <div>
+          <div class="stepper-row">
+            <span style="font-size:13px; font-weight:600;">Call Type</span>
+            <span id="zoneCallText" class="val-badge">STRIKE</span>
+          </div>
           <div class="stepper-row">
             <span style="font-size:13px; font-weight:600;">Horizontal (X)</span>
             <span id="zoneXText" class="val-badge">0.0"</span>
@@ -392,20 +402,17 @@
           </div>
           <div class="stepper-row">
             <span style="font-size:13px; font-weight:600;">Zone Wheel Trim</span>
-            <button id="zoneTrimToggle" class="step-btn" onclick="toggleZoneTrim()">ON</button>
+            <button id="zoneTrimToggle" class="step-btn" onclick="toggleZoneTrim()">ON (RPM Trim)</button>
           </div>
 
           <div style="font-size:12px; font-weight:600; color:#94a3b8; margin-top:12px;">
-            Quick Quadrant Presets
+            Quick Target & Ball Mix Buttons
           </div>
-          <div class="quad-grid">
-            <button class="quad-btn" onclick="selectZoneCell(0, 0)">Top-Left (-6.8", +9.6")</button>
-            <button class="quad-btn" onclick="selectZoneCell(0, 4)">Top-Right (+6.8", +9.6")</button>
-            <button class="quad-btn" onclick="selectZoneCell(2, 2)" style="grid-column: span 2; text-align:center;">
-              Heart of Plate / Center (0.0", 0.0")
-            </button>
-            <button class="quad-btn" onclick="selectZoneCell(4, 0)">Bottom-Left (-6.8", -9.6")</button>
-            <button class="quad-btn" onclick="selectZoneCell(4, 4)">Bottom-Right (+6.8", -9.6")</button>
+          <div class="quick-grid">
+            <button class="quick-btn" onclick="selectGridCell(3, 4)">Center Strike</button>
+            <button class="quick-btn" onclick="randomBall()">Random Ball</button>
+            <button class="quick-btn" onclick="randomStrike()">Random Strike</button>
+            <button class="quick-btn" onclick="randomAnyZone()">Random Any Zone</button>
           </div>
         </div>
       </div>
@@ -509,13 +516,14 @@
     const TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
     const MAX_RPM = 6000;
 
-    // 17" wide (5 columns of 3.4") x 24" tall (5 rows of 4.8")
-    const ZONE_WIDTH_IN = 17.0;
-    const ZONE_HEIGHT_IN = 24.0;
-    const ZONE_COLS = 5;
-    const ZONE_ROWS = 5;
-    const COL_LABELS = ["L2", "L1", "C", "R1", "R2"];
-    const ROW_LABELS = ["T2", "T1", "M", "B1", "B2"];
+    // 7 rows (0=Top Ball, 1..5=17"x24" Strike Zone, 6=Bottom Ball)
+    // 9 cols (0..1=2 Left Ball cols, 2..6=5 Strike Zone cols, 7..8=2 Right Ball cols)
+    const TOTAL_ROWS = 7;
+    const TOTAL_COLS = 9;
+    const STRIKE_W = 17.0;
+    const STRIKE_H = 24.0;
+    const COL_STEP = STRIKE_W / 5; // 3.4"
+    const ROW_STEP = STRIKE_H / 5; // 4.8"
 
     const PITCHES = [
       { code: "FB", label: "Fastball", tag: "4-Seam", desc: "High velocity, slight backspin" },
@@ -536,7 +544,15 @@
       intensity: 0.85,
       customMode: false,
       custom: { top: 4500, left: 4500, right: 4500 },
-      zone: { row: 2, col: 2, xIn: 0.0, yIn: 0.0, applyWheelTrim: true },
+      zone: {
+        r: 3,
+        c: 4,
+        isBall: false,
+        code: "STRIKE",
+        xIn: 0.0,
+        yIn: 0.0,
+        applyWheelTrim: true
+      },
       espTargets: null
     };
 
@@ -544,12 +560,39 @@
     let bleDevice = null;
     let wsSocket = null;
 
-    function getZoneInches(row, col) {
-      const colStep = ZONE_WIDTH_IN / ZONE_COLS;   // 3.4"
-      const rowStep = ZONE_HEIGHT_IN / ZONE_ROWS;  // 4.8"
-      const xIn = Number(((col - 2) * colStep).toFixed(1));   // -6.8" to +6.8"
-      const yIn = Number(((2 - row) * rowStep).toFixed(1));   // +9.6" to -9.6"
-      return { xIn, yIn };
+    function classifyCell(r, c) {
+      const inStrikeRow = r >= 1 && r <= 5;
+      const inStrikeCol = c >= 2 && c <= 6;
+      const isStrike = inStrikeRow && inStrikeCol;
+
+      // X from strike center (col 4 = 0.0")
+      const xIn = Number(((c - 4) * COL_STEP).toFixed(1));
+      // Y from strike center (row 3 = 0.0")
+      const yIn = Number(((3 - r) * ROW_STEP).toFixed(1));
+
+      let label = "";
+      if (isStrike) {
+        const sRowNames = ["T2", "T1", "M", "B1", "B2"];
+        const sColNames = ["L2", "L1", "C", "R1", "R2"];
+        label = `${sRowNames[r - 1]}·${sColNames[c - 2]}`;
+      } else {
+        const parts = [];
+        if (r === 0) parts.push("BT");
+        else if (r === 6) parts.push("BB");
+        if (c === 0) parts.push("BL2");
+        else if (c === 1) parts.push("BL1");
+        else if (c === 7) parts.push("BR1");
+        else if (c === 8) parts.push("BR2");
+        label = parts.join("/");
+      }
+
+      return {
+        isBall: !isStrike,
+        code: isStrike ? "STRIKE" : "BALL",
+        label,
+        xIn,
+        yIn
+      };
     }
 
     function computeRpms() {
@@ -572,13 +615,12 @@
         const tmp = l; l = r; r = tmp;
       }
 
-      // Apply subtle differential wheel trim from 17"x24" target zone if enabled
       if (state.zone.applyWheelTrim) {
-        const normX = state.zone.xIn / (ZONE_WIDTH_IN / 2);   // -0.8 to +0.8
-        const normY = state.zone.yIn / (ZONE_HEIGHT_IN / 2);  // -0.8 to +0.8
-        t = t * (1 - normY * 0.08);
-        l = l * (1 + normX * 0.08);
-        r = r * (1 - normX * 0.08);
+        const normX = Math.max(-1.2, Math.min(1.2, state.zone.xIn / (STRIKE_W / 2)));
+        const normY = Math.max(-1.2, Math.min(1.2, state.zone.yIn / (STRIKE_H / 2)));
+        t = t * (1 - normY * 0.09);
+        l = l * (1 + normX * 0.09);
+        r = r * (1 - normX * 0.09);
       }
 
       return {
@@ -588,34 +630,39 @@
       };
     }
 
-    function renderPitchZone() {
-      const zoneGrid = document.getElementById("pitchZoneGrid");
-      zoneGrid.innerHTML = "";
+    function renderZoneGrid() {
+      const grid = document.getElementById("fullZoneGrid");
+      grid.innerHTML = "";
 
-      for (let r = 0; r < ZONE_ROWS; r++) {
-        for (let c = 0; c < ZONE_COLS; c++) {
-          const { xIn, yIn } = getZoneInches(r, c);
-          const isSelected = state.zone.row === r && state.zone.col === c;
-          const isInner = r >= 1 && r <= 3 && c >= 1 && c <= 3;
-
-          const cell = document.createElement("button");
-          cell.className =
-            "zone-cell" +
-            (isInner ? " inner-strike" : "") +
-            (isSelected ? " active-target" : "");
-          cell.title = `${ROW_LABELS[r]}-${COL_LABELS[c]} (${xIn >= 0 ? "+" : ""}${xIn}", ${yIn >= 0 ? "+" : ""}${yIn}")`;
-          cell.textContent = `${ROW_LABELS[r]}·${COL_LABELS[c]}`;
-          cell.onclick = () => selectZoneCell(r, c);
-          zoneGrid.appendChild(cell);
+      for (let r = 0; r < TOTAL_ROWS; r++) {
+        for (let c = 0; c < TOTAL_COLS; c++) {
+          const info = classifyCell(r, c);
+          const selected = state.zone.r === r && state.zone.c === c;
+          const btn = document.createElement("button");
+          btn.className =
+            "zone-cell " +
+            (info.isBall ? "ball-zone" : "strike-zone") +
+            (selected ? " active-target" : "");
+          btn.title = `${info.code} ${info.label} (${info.xIn >= 0 ? "+" : ""}${info.xIn}", ${info.yIn >= 0 ? "+" : ""}${info.yIn}")`;
+          btn.textContent = info.label;
+          btn.onclick = () => selectGridCell(r, c);
+          grid.appendChild(btn);
         }
       }
 
-      const xStr = `${state.zone.xIn >= 0 ? "+" : ""}${state.zone.xIn.toFixed(1)}"`;
-      const yStr = `${state.zone.yIn >= 0 ? "+" : ""}${state.zone.yIn.toFixed(1)}"`;
+      const activeInfo = classifyCell(state.zone.r, state.zone.c);
+      const xStr = `${activeInfo.xIn >= 0 ? "+" : ""}${activeInfo.xIn.toFixed(1)}"`;
+      const yStr = `${activeInfo.yIn >= 0 ? "+" : ""}${activeInfo.yIn.toFixed(1)}"`;
+
+      const callBadge = document.getElementById("zoneCallText");
+      callBadge.textContent = activeInfo.code;
+      callBadge.style.color = activeInfo.isBall ? "#fbbf24" : "#38bdf8";
+
       document.getElementById("zoneXText").textContent = xStr;
       document.getElementById("zoneYText").textContent = yStr;
       document.getElementById("zoneReadoutBadge").textContent =
-        `${ROW_LABELS[state.zone.row]}·${COL_LABELS[state.zone.col]} (${xStr}, ${yStr})`;
+        `${activeInfo.code} · ${activeInfo.label} (${xStr}, ${yStr})`;
+      document.getElementById("zoneReadoutBadge").style.color = activeInfo.isBall ? "#fcd34d" : "#7dd3fc";
 
       const trimBtn = document.getElementById("zoneTrimToggle");
       trimBtn.textContent = state.zone.applyWheelTrim ? "ON (RPM Trim)" : "OFF (Aim Only)";
@@ -648,7 +695,7 @@
       updateWheel("Left", rpms.left);
       updateWheel("Right", rpms.right);
 
-      renderPitchZone();
+      renderZoneGrid();
 
       document.getElementById("handRBtn").classList.toggle("selected", state.handedness === "R");
       document.getElementById("handLBtn").classList.toggle("selected", state.handedness === "L");
@@ -812,20 +859,45 @@
       };
     }
 
-    async function selectZoneCell(row, col) {
-      const { xIn, yIn } = getZoneInches(row, col);
-      state.zone.row = row;
-      state.zone.col = col;
-      state.zone.xIn = xIn;
-      state.zone.yIn = yIn;
+    async function selectGridCell(r, c) {
+      const info = classifyCell(r, c);
+      state.zone.r = r;
+      state.zone.c = c;
+      state.zone.isBall = info.isBall;
+      state.zone.code = info.code;
+      state.zone.xIn = info.xIn;
+      state.zone.yIn = info.yIn;
       state.espTargets = null;
       render();
 
-      await sendCmd(`ZONE:${xIn.toFixed(1)},${yIn.toFixed(1)}`);
+      await sendCmd(`ZONE:${info.code},${info.xIn.toFixed(1)},${info.yIn.toFixed(1)}`);
       if (state.zone.applyWheelTrim && !state.customMode) {
         const trimmed = computeRpms();
         await sendCmd(`RPM:${trimmed.top},${trimmed.left},${trimmed.right}`);
       }
+    }
+
+    function randomStrike() {
+      const r = 1 + Math.floor(Math.random() * 5);
+      const c = 2 + Math.floor(Math.random() * 5);
+      selectGridCell(r, c);
+    }
+
+    function randomBall() {
+      const ballCells = [];
+      for (let r = 0; r < TOTAL_ROWS; r++) {
+        for (let c = 0; c < TOTAL_COLS; c++) {
+          if (classifyCell(r, c).isBall) ballCells.push([r, c]);
+        }
+      }
+      const [r, c] = ballCells[Math.floor(Math.random() * ballCells.length)];
+      selectGridCell(r, c);
+    }
+
+    function randomAnyZone() {
+      const r = Math.floor(Math.random() * TOTAL_ROWS);
+      const c = Math.floor(Math.random() * TOTAL_COLS);
+      selectGridCell(r, c);
     }
 
     async function toggleZoneTrim() {
