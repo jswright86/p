@@ -745,4 +745,161 @@
         if (wsSocket) { wsSocket.close(); wsSocket = null; }
         document.getElementById("telemetryText").textContent = "Scanning for ESP32_Wiffle_Pitcher...";
         const device = await navigator.bluetooth.requestDevice({
-          filters: [{ name: "ESP32_Wiffle_Pitcher
+          filters: [{ name: "ESP32_Wiffle_Pitcher" }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        device.addEventListener("gattserverdisconnected", () => {
+          handleDisconnected("BLE disconnected from ESP32");
+        });
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        rxCharacteristic = await service.getCharacteristic(RX_UUID);
+        const txCharacteristic = await service.getCharacteristic(TX_UUID);
+
+        await txCharacteristic.startNotifications();
+        txCharacteristic.addEventListener("characteristicvaluechanged", (e) => {
+          parseTelemetry(new TextDecoder().decode(e.target.value).trim());
+        });
+
+        bleDevice = device;
+        state.transport = "ble";
+        state.connected = true;
+        state.espTargets = null;
+        document.getElementById("telemetryText").textContent = "BLE Connected to ESP32_Wiffle_Pitcher";
+        render();
+      } catch (err) {
+        document.getElementById("telemetryText").textContent = "BLE Error: " + err.message;
+      }
+    }
+
+    function toggleWifi() {
+      if (state.connected && state.transport === "wifi" && wsSocket) {
+        wsSocket.close();
+        return;
+      }
+      if (bleDevice?.gatt?.connected) {
+        bleDevice.gatt.disconnect();
+      }
+
+      const url = document.getElementById("wsUrlInput").value.trim();
+      if (!url) return;
+
+      document.getElementById("telemetryText").textContent = `Connecting Wi-Fi to ${url}...`;
+      const socket = new WebSocket(url);
+
+      socket.onopen = () => {
+        wsSocket = socket;
+        state.transport = "wifi";
+        state.connected = true;
+        state.espTargets = null;
+        document.getElementById("telemetryText").textContent = `Wi-Fi Connected (${url})`;
+        render();
+      };
+
+      socket.onmessage = (event) => {
+        parseTelemetry(String(event.data).trim());
+      };
+
+      socket.onerror = () => {
+        document.getElementById("telemetryText").textContent =
+          `Wi-Fi connection failed (${url}). Ensure your phone is on ESP32 Wi-Fi (192.168.4.1) and page is HTTP/local.`;
+      };
+
+      socket.onclose = () => {
+        handleDisconnected("Wi-Fi disconnected from ESP32");
+      };
+    }
+
+    async function selectZoneCell(row, col) {
+      const { xIn, yIn } = getZoneInches(row, col);
+      state.zone.row = row;
+      state.zone.col = col;
+      state.zone.xIn = xIn;
+      state.zone.yIn = yIn;
+      state.espTargets = null;
+      render();
+
+      await sendCmd(`ZONE:${xIn.toFixed(1)},${yIn.toFixed(1)}`);
+      if (state.zone.applyWheelTrim && !state.customMode) {
+        const trimmed = computeRpms();
+        await sendCmd(`RPM:${trimmed.top},${trimmed.left},${trimmed.right}`);
+      }
+    }
+
+    async function toggleZoneTrim() {
+      state.zone.applyWheelTrim = !state.zone.applyWheelTrim;
+      state.espTargets = null;
+      render();
+      if (!state.customMode) {
+        if (state.zone.applyWheelTrim) {
+          const trimmed = computeRpms();
+          await sendCmd(`RPM:${trimmed.top},${trimmed.left},${trimmed.right}`);
+        } else {
+          await sendCmd(`PITCH:${state.pitch}`);
+        }
+      }
+    }
+
+    async function toggleArm() {
+      state.armed = !state.armed;
+      render();
+      await sendCmd(`ARM:${state.armed ? 1 : 0}`);
+    }
+
+    async function emergencyStop() {
+      state.armed = false;
+      render();
+      await sendCmd("STOP");
+    }
+
+    async function selectPitch(code) {
+      state.customMode = false;
+      state.espTargets = null;
+      state.pitch = code;
+      render();
+      await sendCmd(`PITCH:${code}`);
+      if (state.zone.applyWheelTrim && (state.zone.xIn !== 0 || state.zone.yIn !== 0)) {
+        const trimmed = computeRpms();
+        await sendCmd(`RPM:${trimmed.top},${trimmed.left},${trimmed.right}`);
+      }
+    }
+
+    async function selectHand(hand) {
+      state.espTargets = null;
+      state.handedness = hand;
+      render();
+      await sendCmd(`HAND:${hand}`);
+    }
+
+    async function setDistance(d) {
+      state.espTargets = null;
+      state.distance = Math.min(40, Math.max(10, d));
+      render();
+      await sendCmd(`DIST:${state.distance}`);
+    }
+
+    async function changeDistance(delta) {
+      await setDistance(state.distance + delta);
+    }
+
+    async function changeIntensity(delta) {
+      state.espTargets = null;
+      state.intensity = Math.round(Math.min(1, Math.max(0.15, state.intensity + delta)) * 100) / 100;
+      render();
+      await sendCmd(`INT:${state.intensity.toFixed(2)}`);
+    }
+
+    async function adjustCustom(wheel, delta) {
+      state.customMode = true;
+      state.espTargets = null;
+      state.custom[wheel] = Math.min(MAX_RPM, Math.max(0, state.custom[wheel] + delta));
+      render();
+      await sendCmd(`RPM:${state.custom.top},${state.custom.left},${state.custom.right}`);
+    }
+
+    render();
+  </script>
+</body>
+</html>
