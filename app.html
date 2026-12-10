@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESP32 Wiffle Pitcher Control</title>
+  <title>ESP32 Wiffle Pitcher Control (Android & iPhone)</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -54,6 +54,7 @@
       font-size: 12.5px;
       color: #94a3b8;
       font-family: ui-monospace, monospace;
+      word-break: break-word;
     }
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
     button {
@@ -69,9 +70,14 @@
     button:active { transform: scale(0.98); }
     button:disabled { opacity: 0.6; cursor: default; }
     .btn-primary {
-      padding: 10px 16px;
+      padding: 10px 14px;
       background: #0284c7;
       border-color: #0369a1;
+    }
+    .btn-wifi {
+      padding: 10px 14px;
+      background: #1d4ed8;
+      border-color: #1e40af;
     }
     .btn-arm {
       padding: 10px 18px;
@@ -85,6 +91,25 @@
       background: #dc2626;
       border-color: #991b1b;
       font-weight: 700;
+    }
+    .wifi-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #1e293b;
+      align-items: center;
+    }
+    .wifi-input {
+      background: #0b0f17;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: ui-monospace, monospace;
+      min-width: 210px;
     }
     .grid-3 {
       display: grid;
@@ -193,18 +218,27 @@
 </head>
 <body>
   <div class="container">
-    <div class="card header">
-      <div>
-        <div class="title-row">
-          <span id="statusDot" class="dot"></span>
-          <h1>Wiffle Pitcher Browser Control</h1>
+    <div class="card">
+      <div class="header">
+        <div>
+          <div class="title-row">
+            <span id="statusDot" class="dot"></span>
+            <h1>Wiffle Pitcher Control</h1>
+          </div>
+          <p id="telemetryText" class="telemetry">Ready — Use BLE (Android/Chrome) or Wi-Fi (iPhone/Android)</p>
         </div>
-        <p id="telemetryText" class="telemetry">Ready — Click Connect ESP32 (Chrome / Edge)</p>
+        <div class="btn-row">
+          <button id="bleBtn" class="btn-primary" onclick="connectBle()">BLE Connect</button>
+          <button id="wifiBtn" class="btn-wifi" onclick="toggleWifi()">Wi-Fi Connect</button>
+          <button id="armBtn" class="btn-arm" onclick="toggleArm()">ARM MOTORS</button>
+          <button class="btn-stop" onclick="emergencyStop()">STOP</button>
+        </div>
       </div>
-      <div class="btn-row">
-        <button id="connectBtn" class="btn-primary" onclick="connectBle()">Connect ESP32</button>
-        <button id="armBtn" class="btn-arm" onclick="toggleArm()">ARM MOTORS</button>
-        <button class="btn-stop" onclick="emergencyStop()">STOP</button>
+
+      <div class="wifi-bar">
+        <span style="font-size:12.5px; color:#94a3b8; font-weight:600;">ESP32 Wi-Fi URL:</span>
+        <input id="wsUrlInput" class="wifi-input" type="text" value="ws://192.168.4.1:81" />
+        <span style="font-size:12px; color:#64748b;">AP default IP: 192.168.4.1</span>
       </div>
     </div>
 
@@ -343,6 +377,7 @@
     ];
 
     const state = {
+      transport: null, // "ble" | "wifi" | null
       connected: false,
       armed: false,
       pitch: "FB",
@@ -355,11 +390,11 @@
     };
 
     let rxCharacteristic = null;
+    let bleDevice = null;
+    let wsSocket = null;
 
     function computeRpms() {
-      if (state.customMode) {
-        return { ...state.custom };
-      }
+      if (state.customMode) return { ...state.custom };
       const distRatio = Math.min(1, Math.max(0.55, state.distance / 40));
       const base = MAX_RPM * state.intensity * (0.70 + 0.30 * distRatio);
       let t = base, l = base, r = base;
@@ -390,9 +425,11 @@
       const dot = document.getElementById("statusDot");
       dot.className = "dot" + (state.armed ? " armed" : state.connected ? " connected" : "");
 
-      const connectBtn = document.getElementById("connectBtn");
-      connectBtn.disabled = state.connected;
-      connectBtn.textContent = state.connected ? "BLE Connected" : "Connect ESP32";
+      const bleBtn = document.getElementById("bleBtn");
+      const wifiBtn = document.getElementById("wifiBtn");
+      bleBtn.disabled = !navigator.bluetooth || (state.connected && state.transport === "ble");
+      bleBtn.textContent = state.connected && state.transport === "ble" ? "BLE Active" : "BLE Connect";
+      wifiBtn.textContent = state.connected && state.transport === "wifi" ? "Wi-Fi Disconnect" : "Wi-Fi Connect";
 
       const armBtn = document.getElementById("armBtn");
       armBtn.textContent = state.armed ? "DISARM MOTORS" : "ARM MOTORS";
@@ -449,11 +486,15 @@
     }
 
     async function sendCmd(cmd) {
-      if (!rxCharacteristic) return;
-      try {
-        await rxCharacteristic.writeValue(new TextEncoder().encode(cmd + "\n"));
-      } catch (err) {
-        document.getElementById("telemetryText").textContent = "BLE write error: " + err.message;
+      const payload = cmd + "\n";
+      if (state.transport === "ble" && rxCharacteristic) {
+        try {
+          await rxCharacteristic.writeValue(new TextEncoder().encode(payload));
+        } catch (err) {
+          document.getElementById("telemetryText").textContent = "BLE write error: " + err.message;
+        }
+      } else if (state.transport === "wifi" && wsSocket && wsSocket.readyState === WebSocket.OPEN) {
+        wsSocket.send(payload);
       }
     }
 
@@ -479,13 +520,25 @@
       render();
     }
 
+    function handleDisconnected(reason) {
+      state.connected = false;
+      state.transport = null;
+      state.armed = false;
+      state.espTargets = null;
+      rxCharacteristic = null;
+      wsSocket = null;
+      document.getElementById("telemetryText").textContent = reason;
+      render();
+    }
+
     async function connectBle() {
       if (!navigator.bluetooth) {
         document.getElementById("telemetryText").textContent =
-          "Web Bluetooth not supported here — open this file in Chrome or Edge.";
+          "Web Bluetooth unavailable on this device/browser — use Wi-Fi Connect (works on iPhone & Android).";
         return;
       }
       try {
+        if (wsSocket) { wsSocket.close(); wsSocket = null; }
         document.getElementById("telemetryText").textContent = "Scanning for ESP32_Wiffle_Pitcher...";
         const device = await navigator.bluetooth.requestDevice({
           filters: [{ name: "ESP32_Wiffle_Pitcher" }],
@@ -493,12 +546,7 @@
         });
 
         device.addEventListener("gattserverdisconnected", () => {
-          state.connected = false;
-          state.armed = false;
-          state.espTargets = null;
-          rxCharacteristic = null;
-          document.getElementById("telemetryText").textContent = "Disconnected from ESP32";
-          render();
+          handleDisconnected("BLE disconnected from ESP32");
         });
 
         const server = await device.gatt.connect();
@@ -511,13 +559,53 @@
           parseTelemetry(new TextDecoder().decode(e.target.value).trim());
         });
 
+        bleDevice = device;
+        state.transport = "ble";
         state.connected = true;
         state.espTargets = null;
-        document.getElementById("telemetryText").textContent = "Connected to ESP32_Wiffle_Pitcher";
+        document.getElementById("telemetryText").textContent = "BLE Connected to ESP32_Wiffle_Pitcher";
         render();
       } catch (err) {
         document.getElementById("telemetryText").textContent = "BLE Error: " + err.message;
       }
+    }
+
+    function toggleWifi() {
+      if (state.connected && state.transport === "wifi" && wsSocket) {
+        wsSocket.close();
+        return;
+      }
+      if (bleDevice?.gatt?.connected) {
+        bleDevice.gatt.disconnect();
+      }
+
+      const url = document.getElementById("wsUrlInput").value.trim();
+      if (!url) return;
+
+      document.getElementById("telemetryText").textContent = `Connecting Wi-Fi to ${url}...`;
+      const socket = new WebSocket(url);
+
+      socket.onopen = () => {
+        wsSocket = socket;
+        state.transport = "wifi";
+        state.connected = true;
+        state.espTargets = null;
+        document.getElementById("telemetryText").textContent = `Wi-Fi Connected (${url})`;
+        render();
+      };
+
+      socket.onmessage = (event) => {
+        parseTelemetry(String(event.data).trim());
+      };
+
+      socket.onerror = () => {
+        document.getElementById("telemetryText").textContent =
+          `Wi-Fi connection failed (${url}). Ensure your phone is on ESP32 Wi-Fi (192.168.4.1) and page is HTTP/local.`;
+      };
+
+      socket.onclose = () => {
+        handleDisconnected("Wi-Fi disconnected from ESP32");
+      };
     }
 
     async function toggleArm() {
