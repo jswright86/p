@@ -15,7 +15,7 @@
       padding: 20px 16px 40px;
     }
     .container {
-      max-width: 840px;
+      max-width: 900px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -214,10 +214,101 @@
       min-width: 84px;
       text-align: center;
     }
+
+    /* 17" x 24" Pitch Zone Styles */
+    .zone-layout {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 18px;
+      align-items: center;
+    }
+    .zone-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .zone-dim-top {
+      font-size: 12px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 0.03em;
+    }
+    .zone-row-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .zone-dim-side {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 12px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 0.03em;
+    }
+    /* True 17 : 24 aspect ratio rectangle with 5x5 grid */
+    .pitch-zone-rect {
+      width: 238px;
+      height: 336px;
+      aspect-ratio: 17 / 24;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 4px;
+      padding: 6px;
+      background: #0b0f17;
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.08);
+    }
+    .zone-cell {
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid #243044;
+      background: #131924;
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .zone-cell.inner-strike {
+      background: #172033;
+      border-color: #334155;
+    }
+    .zone-cell:hover {
+      border-color: #7dd3fc;
+      color: #f8fafc;
+    }
+    .zone-cell.active-target {
+      background: #0284c7;
+      border-color: #bae6fd;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    }
+    .quad-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .quad-btn {
+      padding: 10px 12px;
+      font-size: 12.5px;
+      text-align: left;
+      background: #131924;
+    }
+    .quad-btn.active {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
   </style>
 </head>
 <body>
   <div class="container">
+    <!-- Top Header & Connection Bar -->
     <div class="card">
       <div class="header">
         <div>
@@ -242,6 +333,7 @@
       </div>
     </div>
 
+    <!-- Live 3-Wheel RPM Output -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <h2 id="summaryTitle" style="margin:0;">3-Wheel Output (Right-Handed · 40 ft)</h2>
@@ -272,6 +364,54 @@
       </div>
     </div>
 
+    <!-- 17" x 24" Pitch Zone Target Control -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="margin:0;">Pitch Target Zone (17" Wide × 24" Tall · 5×5 Grid)</h2>
+        <span id="zoneReadoutBadge" class="tag" style="color:#7dd3fc;">Center (0.0", 0.0")</span>
+      </div>
+
+      <div class="zone-layout">
+        <div class="zone-stage">
+          <div class="zone-dim-top">← 17.0" Left to Right (3.4" / col) →</div>
+          <div class="zone-row-wrap">
+            <div class="zone-dim-side">← 24.0" Bottom to Top (4.8" / row) →</div>
+            <div id="pitchZoneGrid" class="pitch-zone-rect"></div>
+          </div>
+          <div style="font-size:11px; color:#64748b;">Pitcher's View · Tap any of the 25 cells</div>
+        </div>
+
+        <div>
+          <div class="stepper-row">
+            <span style="font-size:13px; font-weight:600;">Horizontal (X)</span>
+            <span id="zoneXText" class="val-badge">0.0"</span>
+          </div>
+          <div class="stepper-row">
+            <span style="font-size:13px; font-weight:600;">Vertical (Y)</span>
+            <span id="zoneYText" class="val-badge">0.0"</span>
+          </div>
+          <div class="stepper-row">
+            <span style="font-size:13px; font-weight:600;">Zone Wheel Trim</span>
+            <button id="zoneTrimToggle" class="step-btn" onclick="toggleZoneTrim()">ON</button>
+          </div>
+
+          <div style="font-size:12px; font-weight:600; color:#94a3b8; margin-top:12px;">
+            Quick Quadrant Presets
+          </div>
+          <div class="quad-grid">
+            <button class="quad-btn" onclick="selectZoneCell(0, 0)">Top-Left (-6.8", +9.6")</button>
+            <button class="quad-btn" onclick="selectZoneCell(0, 4)">Top-Right (+6.8", +9.6")</button>
+            <button class="quad-btn" onclick="selectZoneCell(2, 2)" style="grid-column: span 2; text-align:center;">
+              Heart of Plate / Center (0.0", 0.0")
+            </button>
+            <button class="quad-btn" onclick="selectZoneCell(4, 0)">Bottom-Left (-6.8", -9.6")</button>
+            <button class="quad-btn" onclick="selectZoneCell(4, 4)">Bottom-Right (+6.8", -9.6")</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Handedness + Distance & Speed Buttons -->
     <div class="grid-2">
       <div class="card">
         <h2>Pitcher Handedness</h2>
@@ -313,11 +453,13 @@
       </div>
     </div>
 
+    <!-- Pitch Arsenal Buttons -->
     <div class="card">
       <h2>Pitch Arsenal</h2>
       <div id="pitchGrid" class="grid-3"></div>
     </div>
 
+    <!-- Custom Per-Wheel RPM Buttons -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <h2 style="margin:0;">Custom Wheel RPM (0 – 6,000)</h2>
@@ -367,6 +509,14 @@
     const TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
     const MAX_RPM = 6000;
 
+    // 17" wide (5 columns of 3.4") x 24" tall (5 rows of 4.8")
+    const ZONE_WIDTH_IN = 17.0;
+    const ZONE_HEIGHT_IN = 24.0;
+    const ZONE_COLS = 5;
+    const ZONE_ROWS = 5;
+    const COL_LABELS = ["L2", "L1", "C", "R1", "R2"];
+    const ROW_LABELS = ["T2", "T1", "M", "B1", "B2"];
+
     const PITCHES = [
       { code: "FB", label: "Fastball", tag: "4-Seam", desc: "High velocity, slight backspin" },
       { code: "CH", label: "Changeup", tag: "Off-Speed", desc: "Lower RPM, timing disruptor" },
@@ -377,7 +527,7 @@
     ];
 
     const state = {
-      transport: null, // "ble" | "wifi" | null
+      transport: null,
       connected: false,
       armed: false,
       pitch: "FB",
@@ -386,12 +536,21 @@
       intensity: 0.85,
       customMode: false,
       custom: { top: 4500, left: 4500, right: 4500 },
+      zone: { row: 2, col: 2, xIn: 0.0, yIn: 0.0, applyWheelTrim: true },
       espTargets: null
     };
 
     let rxCharacteristic = null;
     let bleDevice = null;
     let wsSocket = null;
+
+    function getZoneInches(row, col) {
+      const colStep = ZONE_WIDTH_IN / ZONE_COLS;   // 3.4"
+      const rowStep = ZONE_HEIGHT_IN / ZONE_ROWS;  // 4.8"
+      const xIn = Number(((col - 2) * colStep).toFixed(1));   // -6.8" to +6.8"
+      const yIn = Number(((2 - row) * rowStep).toFixed(1));   // +9.6" to -9.6"
+      return { xIn, yIn };
+    }
 
     function computeRpms() {
       if (state.customMode) return { ...state.custom };
@@ -413,11 +572,54 @@
         const tmp = l; l = r; r = tmp;
       }
 
+      // Apply subtle differential wheel trim from 17"x24" target zone if enabled
+      if (state.zone.applyWheelTrim) {
+        const normX = state.zone.xIn / (ZONE_WIDTH_IN / 2);   // -0.8 to +0.8
+        const normY = state.zone.yIn / (ZONE_HEIGHT_IN / 2);  // -0.8 to +0.8
+        t = t * (1 - normY * 0.08);
+        l = l * (1 + normX * 0.08);
+        r = r * (1 - normX * 0.08);
+      }
+
       return {
         top: Math.round(Math.min(MAX_RPM, Math.max(0, t))),
         left: Math.round(Math.min(MAX_RPM, Math.max(0, l))),
         right: Math.round(Math.min(MAX_RPM, Math.max(0, r)))
       };
+    }
+
+    function renderPitchZone() {
+      const zoneGrid = document.getElementById("pitchZoneGrid");
+      zoneGrid.innerHTML = "";
+
+      for (let r = 0; r < ZONE_ROWS; r++) {
+        for (let c = 0; c < ZONE_COLS; c++) {
+          const { xIn, yIn } = getZoneInches(r, c);
+          const isSelected = state.zone.row === r && state.zone.col === c;
+          const isInner = r >= 1 && r <= 3 && c >= 1 && c <= 3;
+
+          const cell = document.createElement("button");
+          cell.className =
+            "zone-cell" +
+            (isInner ? " inner-strike" : "") +
+            (isSelected ? " active-target" : "");
+          cell.title = `${ROW_LABELS[r]}-${COL_LABELS[c]} (${xIn >= 0 ? "+" : ""}${xIn}", ${yIn >= 0 ? "+" : ""}${yIn}")`;
+          cell.textContent = `${ROW_LABELS[r]}·${COL_LABELS[c]}`;
+          cell.onclick = () => selectZoneCell(r, c);
+          zoneGrid.appendChild(cell);
+        }
+      }
+
+      const xStr = `${state.zone.xIn >= 0 ? "+" : ""}${state.zone.xIn.toFixed(1)}"`;
+      const yStr = `${state.zone.yIn >= 0 ? "+" : ""}${state.zone.yIn.toFixed(1)}"`;
+      document.getElementById("zoneXText").textContent = xStr;
+      document.getElementById("zoneYText").textContent = yStr;
+      document.getElementById("zoneReadoutBadge").textContent =
+        `${ROW_LABELS[state.zone.row]}·${COL_LABELS[state.zone.col]} (${xStr}, ${yStr})`;
+
+      const trimBtn = document.getElementById("zoneTrimToggle");
+      trimBtn.textContent = state.zone.applyWheelTrim ? "ON (RPM Trim)" : "OFF (Aim Only)";
+      trimBtn.style.borderColor = state.zone.applyWheelTrim ? "#38bdf8" : "#243044";
     }
 
     function render() {
@@ -445,6 +647,8 @@
       updateWheel("Top", rpms.top);
       updateWheel("Left", rpms.left);
       updateWheel("Right", rpms.right);
+
+      renderPitchZone();
 
       document.getElementById("handRBtn").classList.toggle("selected", state.handedness === "R");
       document.getElementById("handLBtn").classList.toggle("selected", state.handedness === "L");
@@ -541,127 +745,4 @@
         if (wsSocket) { wsSocket.close(); wsSocket = null; }
         document.getElementById("telemetryText").textContent = "Scanning for ESP32_Wiffle_Pitcher...";
         const device = await navigator.bluetooth.requestDevice({
-          filters: [{ name: "ESP32_Wiffle_Pitcher" }],
-          optionalServices: [SERVICE_UUID]
-        });
-
-        device.addEventListener("gattserverdisconnected", () => {
-          handleDisconnected("BLE disconnected from ESP32");
-        });
-
-        const server = await device.gatt.connect();
-        const service = await server.getPrimaryService(SERVICE_UUID);
-        rxCharacteristic = await service.getCharacteristic(RX_UUID);
-        const txCharacteristic = await service.getCharacteristic(TX_UUID);
-
-        await txCharacteristic.startNotifications();
-        txCharacteristic.addEventListener("characteristicvaluechanged", (e) => {
-          parseTelemetry(new TextDecoder().decode(e.target.value).trim());
-        });
-
-        bleDevice = device;
-        state.transport = "ble";
-        state.connected = true;
-        state.espTargets = null;
-        document.getElementById("telemetryText").textContent = "BLE Connected to ESP32_Wiffle_Pitcher";
-        render();
-      } catch (err) {
-        document.getElementById("telemetryText").textContent = "BLE Error: " + err.message;
-      }
-    }
-
-    function toggleWifi() {
-      if (state.connected && state.transport === "wifi" && wsSocket) {
-        wsSocket.close();
-        return;
-      }
-      if (bleDevice?.gatt?.connected) {
-        bleDevice.gatt.disconnect();
-      }
-
-      const url = document.getElementById("wsUrlInput").value.trim();
-      if (!url) return;
-
-      document.getElementById("telemetryText").textContent = `Connecting Wi-Fi to ${url}...`;
-      const socket = new WebSocket(url);
-
-      socket.onopen = () => {
-        wsSocket = socket;
-        state.transport = "wifi";
-        state.connected = true;
-        state.espTargets = null;
-        document.getElementById("telemetryText").textContent = `Wi-Fi Connected (${url})`;
-        render();
-      };
-
-      socket.onmessage = (event) => {
-        parseTelemetry(String(event.data).trim());
-      };
-
-      socket.onerror = () => {
-        document.getElementById("telemetryText").textContent =
-          `Wi-Fi connection failed (${url}). Ensure your phone is on ESP32 Wi-Fi (192.168.4.1) and page is HTTP/local.`;
-      };
-
-      socket.onclose = () => {
-        handleDisconnected("Wi-Fi disconnected from ESP32");
-      };
-    }
-
-    async function toggleArm() {
-      state.armed = !state.armed;
-      render();
-      await sendCmd(`ARM:${state.armed ? 1 : 0}`);
-    }
-
-    async function emergencyStop() {
-      state.armed = false;
-      render();
-      await sendCmd("STOP");
-    }
-
-    async function selectPitch(code) {
-      state.customMode = false;
-      state.espTargets = null;
-      state.pitch = code;
-      render();
-      await sendCmd(`PITCH:${code}`);
-    }
-
-    async function selectHand(hand) {
-      state.espTargets = null;
-      state.handedness = hand;
-      render();
-      await sendCmd(`HAND:${hand}`);
-    }
-
-    async function setDistance(d) {
-      state.espTargets = null;
-      state.distance = Math.min(40, Math.max(10, d));
-      render();
-      await sendCmd(`DIST:${state.distance}`);
-    }
-
-    async function changeDistance(delta) {
-      await setDistance(state.distance + delta);
-    }
-
-    async function changeIntensity(delta) {
-      state.espTargets = null;
-      state.intensity = Math.round(Math.min(1, Math.max(0.15, state.intensity + delta)) * 100) / 100;
-      render();
-      await sendCmd(`INT:${state.intensity.toFixed(2)}`);
-    }
-
-    async function adjustCustom(wheel, delta) {
-      state.customMode = true;
-      state.espTargets = null;
-      state.custom[wheel] = Math.min(MAX_RPM, Math.max(0, state.custom[wheel] + delta));
-      render();
-      await sendCmd(`RPM:${state.custom.top},${state.custom.left},${state.custom.right}`);
-    }
-
-    render();
-  </script>
-</body>
-</html>
+          filters: [{ name: "ESP32_Wiffle_Pitcher
